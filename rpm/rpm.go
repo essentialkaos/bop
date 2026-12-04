@@ -195,3 +195,20 @@ func extractDist(data string) string {
 	dotIndex := strings.LastIndex(data, ".")
 	return strutil.Substring(data, dotIndex+1, 9999)
 }
+
+// ELVersion returns EL major version parsed from dist (el8, el9_3, el10).
+// It returns 0 if dist is not an EL dist or its version can't be parsed.
+func ELVersion(dist string) int {
+	if !strings.HasPrefix(dist, "el") {
+		return 0
+	}
+
+	majorStr, _, _ := strings.Cut(dist[2:], "_")
+	major, err := strconv.ParseUint(majorStr, 10, 16)
+
+	if err != nil {
+		return 0
+	}
+
+	return int(major)
+}

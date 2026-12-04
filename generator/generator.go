@@ -45,7 +45,7 @@ func Generate(name string, services []string, info *data.Info) (string, string) 
 func genOutputName(name string, info *data.Info) string {
 	osVersion := getOSVersion(info.Dist)
 
-	if osVersion != -1 {
+	if osVersion > 0 {
 		switch {
 		case len(info.Services) != 0,
 			len(info.Python2Modules) != 0,
@@ -95,10 +95,6 @@ func genOptions(info *data.Info) string {
 
 // genVariables generates variables
 func genVariables(info *data.Info, services []string) string {
-	if getOSVersion(info.Dist) == 6 {
-		return ""
-	}
-
 	if len(services) == 0 && len(info.Services) != 0 {
 		return "var delay 3\n\n"
 	}
@@ -134,8 +130,6 @@ func genServicesCheck(info *data.Info, services []string) string {
 
 	var data string
 
-	osVersion := getOSVersion(info.Dist)
-
 	for i := 0; i < 3; i++ {
 		for _, service := range info.Services {
 			if len(services) > 0 && !slices.Contains(services, service) {
@@ -148,11 +142,11 @@ func genServicesCheck(info *data.Info, services []string) string {
 
 			switch i {
 			case 0:
-				data += genServiceStartCheck(service, osVersion)
+				data += genServiceStartCheck(service)
 			case 1:
-				data += genServiceStatusCheck(service, osVersion)
+				data += genServiceStatusCheck(service)
 			case 2:
-				data += genServiceStopCheck(service, osVersion)
+				data += genServiceStopCheck(service)
 			}
 
 			data += "\n"
@@ -391,53 +385,29 @@ func genServicesPresenceCheck(info *data.Info) string {
 }
 
 // genServiceStartCheck generates checks for service start
-func genServiceStartCheck(service string, osVersion int) string {
-	var data string
-
-	if osVersion < 7 {
-		data = fmt.Sprintf("command \"service %s start\" \"Start %s daemon\"\n", service, service)
-		data += "  exit 0\n"
-	} else {
-		data = fmt.Sprintf("command \"systemctl start %s\" \"Start %s daemon\"\n", service, service)
-		data += "  wait {delay}\n"
-	}
-
+func genServiceStartCheck(service string) string {
+	data := fmt.Sprintf("command \"systemctl start %s\" \"Start %s daemon\"\n", service, service)
+	data += "  wait {delay}\n"
 	data += fmt.Sprintf("  service-works %s\n", service)
 
 	return data
 }
 
 // genServiceStatusCheck generates checks for service status check
-func genServiceStatusCheck(service string, osVersion int) string {
-	var data string
-
-	if osVersion < 7 {
-		data = fmt.Sprintf("command \"service %s status\" \"Check status of %s daemon\"\n", service, service)
-		data += "  exit 0\n"
-	} else {
-		data = fmt.Sprintf("command \"systemctl status %s\" \"Check status of %s daemon\"\n", service, service)
-		data += "  expect \"active (running)\"\n"
-	}
+func genServiceStatusCheck(service string) string {
+	data := fmt.Sprintf("command \"systemctl status %s\" \"Check status of %s daemon\"\n", service, service)
+	data += "  expect \"active (running)\"\n"
 
 	return data
 }
 
 // genServiceStopCheck generates checks for service stop
-func genServiceStopCheck(service string, osVersion int) string {
-	var data string
-
-	if osVersion < 7 {
-		data = fmt.Sprintf("command \"systemctl stop %s\" \"Stop %s daemon\"\n", service, service)
-		data += "  exit 0\n"
-	} else {
-		data = fmt.Sprintf("command \"service %s stop\" \"Stop %s daemon\"\n", service, service)
-		data += "  wait {delay}\n"
-	}
-
+func genServiceStopCheck(service string) string {
+	data := fmt.Sprintf("command \"systemctl stop %s\" \"Stop %s daemon\"\n", service, service)
+	data += "  wait {delay}\n"
 	data += fmt.Sprintf("  !service-works %s\n", service)
 
 	return data
-
 }
 
 // genUsersAndGroupsCheck generates checks for users and groups
@@ -529,18 +499,9 @@ func genGroupCheck(group *data.Group) string {
 	return data
 }
 
-// getOSVersion returns OS version number
+// getOSVersion returns EL major version of given dist or 0 if it is unknown
 func getOSVersion(dist string) int {
-	switch {
-	case strings.HasPrefix(dist, "el6"):
-		return 6
-	case strings.HasPrefix(dist, "el7"):
-		return 7
-	case strings.HasPrefix(dist, "el8"):
-		return 8
-	}
-
-	return -1
+	return rpm.ELVersion(dist)
 }
 
 // getPythonModuleFilePath replaces part of path to variable

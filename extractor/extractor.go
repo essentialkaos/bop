@@ -47,6 +47,9 @@ var systemdUnitGlobs = []string{
 
 var includeDir = "/usr/include"
 
+// MIN_EL_VERSION is the lowest EL major version supported for test generation
+const MIN_EL_VERSION = 8
+
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // ProcessPackages reads rpm files and extracts info from them
@@ -57,7 +60,7 @@ func ProcessPackages(files []string) (*data.Info, error) {
 	}
 
 	if isPackagesWithMixedDist(pkgs) {
-		return nil, fmt.Errorf("Packages for different versions of OS can not be used for test generation")
+		return nil, fmt.Errorf("packages for different versions of OS can not be used for test generation")
 	}
 
 	if err != nil {
@@ -82,6 +85,15 @@ func readPackagesData(files []string) ([]*rpm.Package, error) {
 
 		if pkg.IsSrc {
 			continue
+		}
+
+		elVersion := rpm.ELVersion(pkg.Dist)
+
+		if elVersion > 0 && elVersion < MIN_EL_VERSION {
+			return nil, fmt.Errorf(
+				"can't process %s: unsupported EL version %d (EL %d or newer is required)",
+				file, elVersion, MIN_EL_VERSION,
+			)
 		}
 
 		pkgs = append(pkgs, pkg)
