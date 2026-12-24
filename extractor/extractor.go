@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -24,6 +25,8 @@ import (
 )
 
 // ////////////////////////////////////////////////////////////////////////////////// //
+
+var pythonModuleNameRegexp = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*$`)
 
 var pkgConfigGlobs = []string{
 	"/usr/lib/pkgconfig/*.pc",
@@ -287,9 +290,20 @@ func addPython2ModulesInfo(info *data.Info, pkg *rpm.Package) {
 			continue
 		}
 
-		if obj.IsDir && isValidPythonModuleDir(obj.Path) {
-			modules[extractPythonModuleName(obj.Path, dir)] = true
+		if obj.IsDir {
+			if !isValidPythonModuleDir(obj.Path) {
+				continue
+			}
+
+			module := extractPythonModuleName(obj.Path, dir)
+
+			if !isValidPythonModuleName(module) {
+				continue
+			}
+
+			modules[module] = true
 			info.Python2Dirs = append(info.Python2Dirs, obj)
+
 			continue
 		}
 
@@ -313,9 +327,20 @@ func addPython3ModulesInfo(info *data.Info, pkg *rpm.Package) {
 			continue
 		}
 
-		if obj.IsDir && isValidPythonModuleDir(obj.Path) {
-			modules[extractPythonModuleName(obj.Path, dir)] = true
+		if obj.IsDir {
+			if !isValidPythonModuleDir(obj.Path) {
+				continue
+			}
+
+			module := extractPythonModuleName(obj.Path, dir)
+
+			if !isValidPythonModuleName(module) {
+				continue
+			}
+
+			modules[module] = true
 			info.Python3Dirs = append(info.Python3Dirs, obj)
+
 			continue
 		}
 
@@ -551,6 +576,11 @@ func extractPythonModuleName(path, dir string) string {
 func isValidPythonModuleDir(dir string) bool {
 	dirName := PATH.Base(dir)
 	return !strings.HasPrefix(dirName, "__")
+}
+
+// isValidPythonModuleName returns true if given name is a valid Python module name
+func isValidPythonModuleName(name string) bool {
+	return pythonModuleNameRegexp.MatchString(name)
 }
 
 // mapToSlice converts map to slice
