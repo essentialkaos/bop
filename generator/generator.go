@@ -9,6 +9,7 @@ package generator
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -142,7 +143,7 @@ func genServicesCheck(info *data.Info, services []string) string {
 
 // genSharedLibsCheck generates checks for shared libs
 func genSharedLibsCheck(info *data.Info) string {
-	if len(info.SharedLibs) == 0 {
+	if len(info.SharedLibs) == 0 && len(info.SharedLibLinks) == 0 {
 		return ""
 	}
 
@@ -150,6 +151,10 @@ func genSharedLibsCheck(info *data.Info) string {
 
 	for _, lib := range info.SharedLibs {
 		data += fmt.Sprintf("  lib-loaded %s\n", lib)
+	}
+
+	for _, link := range info.SharedLibLinks {
+		data += fmt.Sprintf("  link %s %s\n", link.Path, resolveLinkTarget(link))
 	}
 
 	return data + "\n"
@@ -421,6 +426,10 @@ func genUsersAndGroupsCheck(info *data.Info) string {
 
 // genConfigCheck generates checks for configuration file or directory
 func genConfigCheck(config *rpm.Object) string {
+	if config.IsLink && config.LinkTarget != "" {
+		return fmt.Sprintf("  link %s %s\n", config.Path, resolveLinkTarget(config))
+	}
+
 	data := fmt.Sprintf("  exist %s\n", config.Path)
 
 	if config.IsDir {
@@ -496,6 +505,15 @@ func genGroupCheck(group *data.Group) string {
 // getOSVersion returns EL major version of given dist or 0 if it is unknown
 func getOSVersion(dist string) int {
 	return rpm.ELVersion(dist)
+}
+
+// resolveLinkTarget returns resolved target path for given symlink object
+func resolveLinkTarget(link *rpm.Object) string {
+	if path.IsAbs(link.LinkTarget) {
+		return path.Clean(link.LinkTarget)
+	}
+
+	return path.Join(path.Dir(link.Path), link.LinkTarget)
 }
 
 // getPythonModuleFilePath replaces part of path to variable

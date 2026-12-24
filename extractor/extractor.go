@@ -137,6 +137,9 @@ func addPackageInfo(info *data.Info, pkg *rpm.Package) {
 	sort.Strings(info.Apps)
 	sort.Strings(info.PkgConfigs)
 	sort.Strings(info.SharedLibs)
+	sort.Slice(info.SharedLibLinks, func(i, j int) bool {
+		return info.SharedLibLinks[i].Path < info.SharedLibLinks[j].Path
+	})
 	sort.Strings(info.Headers)
 	sort.Strings(info.Services)
 	sort.Strings(info.Python2Modules)
@@ -207,8 +210,14 @@ func addPkgConfigsInfo(info *data.Info, pkg *rpm.Package) {
 // addLibsInfo extracts info about libs from package info
 func addLibsInfo(info *data.Info, pkg *rpm.Package) {
 	for _, obj := range pkg.Payload {
-		if matchAnyGlob(obj.Path, sharedLibsGlobs) && !obj.IsLink {
-			info.SharedLibs = append(info.SharedLibs, formatLibName(obj.Path))
+		if matchAnyGlob(obj.Path, sharedLibsGlobs) {
+			if obj.IsLink {
+				if obj.LinkTarget != "" {
+					info.SharedLibLinks = append(info.SharedLibLinks, obj)
+				}
+			} else {
+				info.SharedLibs = append(info.SharedLibs, formatLibName(obj.Path))
+			}
 		}
 
 		if matchAnyGlob(obj.Path, staticLibsGlobs) && !obj.IsLink {

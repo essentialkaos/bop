@@ -31,13 +31,14 @@ type Package struct {
 
 // Object contains info about payload object
 type Object struct {
-	Path     string
-	User     string
-	Group    string
-	Mode     os.FileMode
-	IsConfig bool
-	IsDir    bool
-	IsLink   bool
+	Path       string
+	User       string
+	Group      string
+	LinkTarget string
+	Mode       os.FileMode
+	IsConfig   bool
+	IsDir      bool
+	IsLink     bool
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -172,15 +173,24 @@ func parsePayloadInfo(data string) *Object {
 	modeUint, _ := strconv.ParseUint(modeStr, 8, 32)
 	emptyHash := strings.Trim(strutil.ReadField(data, 3, false, ' '), "0") == ""
 	link := strutil.ReadField(data, 10, false, ' ')
+	isDir := link == "X" && emptyHash
+	isLink := link != "X" && emptyHash
+
+	var linkTarget string
+
+	if isLink {
+		linkTarget = link
+	}
 
 	return &Object{
-		Path:     strutil.ReadField(data, 0, false, ' '),
-		User:     strutil.ReadField(data, 5, false, ' '),
-		Group:    strutil.ReadField(data, 6, false, ' '),
-		Mode:     os.FileMode(modeUint),
-		IsConfig: strutil.ReadField(data, 7, false, ' ') == "1",
-		IsDir:    link == "X" && emptyHash,
-		IsLink:   link != "X" && emptyHash,
+		Path:       strutil.ReadField(data, 0, false, ' '),
+		User:       strutil.ReadField(data, 5, false, ' '),
+		Group:      strutil.ReadField(data, 6, false, ' '),
+		LinkTarget: linkTarget,
+		Mode:       os.FileMode(modeUint),
+		IsConfig:   strutil.ReadField(data, 7, false, ' ') == "1",
+		IsDir:      isDir,
+		IsLink:     isLink,
 	}
 }
 
