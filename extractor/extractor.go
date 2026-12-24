@@ -108,8 +108,9 @@ func readPackagesData(files []string) ([]*rpm.Package, error) {
 // extractPackagesInfo extracts info from packages
 func extractPackagesInfo(pkgs []*rpm.Package) *data.Info {
 	info := &data.Info{
-		Users:  make(map[string]*data.User),
-		Groups: make(map[string]*data.Group),
+		Users:           make(map[string]*data.User),
+		Groups:          make(map[string]*data.Group),
+		EnabledServices: make(map[string]bool),
 	}
 
 	for _, pkg := range pkgs {
@@ -153,6 +154,7 @@ func addPackageInfo(info *data.Info, pkg *rpm.Package) {
 	if pkg.Scriptlets != "" {
 		extractUsersData(pkg.Scriptlets, info.Users)
 		extractGroupsData(pkg.Scriptlets, info.Groups)
+		extractEnabledServices(pkg.Scriptlets, info.EnabledServices)
 	}
 }
 
@@ -423,6 +425,99 @@ func extractGroupsData(data string, groups map[string]*data.Group) {
 			groups[group.Name] = group
 		}
 	}
+}
+
+// extractEnabledServices extracts names of services explicitly enabled by scriptlets
+func extractEnabledServices(scriptlets string, services map[string]bool) {
+	lines := extractLines(scriptlets, "systemctl")
+
+	for _, line := range lines {
+		for _, command := range splitShellCommands(line) {
+			fields := strings.Fields(command)
+
+			for i, field := range fields {
+				if strings.HasPrefix(field, "#") {
+					break
+				}
+
+				if !isSystemctlCommand(field) {
+					continue
+				}
+
+				action, args := parseSystemctlAction(fields[i+1:])
+
+				if action != "enable" {
+					continue
+				}
+
+				for _, service := range parseSystemctlServices(args) {
+					services[service] = true
+				}
+			}
+		}
+	}
+}
+
+// isSystemctlCommand returns true if given token is systemctl command
+func isSystemctlCommand(token string) bool {
+	token = strings.Trim(token, "'\"")
+
+	return token == "systemctl" || strings.HasSuffix(token, "/systemctl")
+}
+
+// splitShellCommands splits shell line into separate commands
+func splitShellCommands(line string) []string {
+	return strings.FieldsFunc(line, func(r rune) bool {
+		return r == ';' || r == '|' || r == '&'
+	})
+}
+
+// parseSystemctlAction returns systemctl subcommand and its arguments
+func parseSystemctlAction(args []string) (string, []string) {
+	for i, arg := range args {
+		arg = strings.Trim(arg, "'\"")
+
+		if strings.HasPrefix(arg, "-") {
+			continue
+		}
+
+		if arg == "" || strings.HasPrefix(arg, "#") || strings.ContainsAny(arg, "<>`$()") {
+			return "", nil
+		}
+
+		return arg, args[i+1:]
+	}
+
+	return "", nil
+}
+
+// parseSystemctlServices extracts service names from systemctl arguments
+func parseSystemctlServices(args []string) []string {
+	var services []string
+
+	for _, arg := range args {
+		arg = strings.Trim(arg, "'\"")
+
+		if strings.HasPrefix(arg, "-") {
+			continue
+		}
+
+		if arg == "" || strings.HasPrefix(arg, "#") || strings.ContainsAny(arg, "<>`$()") {
+			break
+		}
+
+		if strings.HasSuffix(arg, ".service") {
+			arg = strings.TrimSuffix(arg, ".service")
+		} else if strings.Contains(arg, ".") {
+			continue
+		}
+
+		if arg != "" {
+			services = append(services, arg)
+		}
+	}
+
+	return services
 }
 
 // extractLines extracts lines with given command

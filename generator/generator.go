@@ -301,6 +301,10 @@ func genBasicEnvCheck(info *data.Info) string {
 	if len(info.Services) > 0 {
 		for _, service := range info.Services {
 			data += fmt.Sprintf("  service-present %s\n", service)
+
+			if info.EnabledServices[service] {
+				data += fmt.Sprintf("  service-enabled %s\n", service)
+			}
 		}
 
 		data += "\n"
@@ -368,6 +372,10 @@ func genServicesPresenceCheck(info *data.Info) string {
 
 	for _, service := range info.Services {
 		data += fmt.Sprintf("  service-present %s\n", service)
+
+		if info.EnabledServices[service] {
+			data += fmt.Sprintf("  service-enabled %s\n", service)
+		}
 	}
 
 	return data + "\n"
