@@ -477,7 +477,13 @@ func genUserCheck(user *data.User) string {
 	}
 
 	if user.Group != "" {
-		data += fmt.Sprintf("  user-group %s %s\n", user.Name, user.Group)
+		for _, group := range strings.Split(user.Group, ",") {
+			group = strings.TrimSpace(group)
+
+			if group != "" {
+				data += fmt.Sprintf("  user-group %s %s\n", user.Name, group)
+			}
+		}
 	}
 
 	if user.Home != "" {
