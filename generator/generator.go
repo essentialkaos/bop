@@ -241,7 +241,7 @@ func genPython2ModuleCheck(info *data.Info) string {
 	}
 
 	for _, module := range info.Python2Modules {
-		data += fmt.Sprintf("  python-module %s\n", module)
+		data += fmt.Sprintf("  python2-package %s\n", module)
 	}
 
 	return data + "\n"
@@ -271,7 +271,7 @@ func genPython3ModuleCheck(info *data.Info) string {
 	}
 
 	for _, module := range info.Python3Modules {
-		data += fmt.Sprintf("  python3-module %s\n", module)
+		data += fmt.Sprintf("  python3-package %s\n", module)
 	}
 
 	return data + "\n"
