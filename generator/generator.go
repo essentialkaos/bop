@@ -433,11 +433,23 @@ func genConfigCheck(config *rpm.Object) string {
 		data += fmt.Sprintf("  mode %s %o\n", config.Path, config.Mode)
 	}
 
-	if config.User != "" && config.User != "root" {
-		data += fmt.Sprintf(
-			"  owner %s %s:%s\n",
-			config.Path, config.User, config.Group,
-		)
+	user := config.User
+	if user == "root" {
+		user = ""
+	}
+
+	group := config.Group
+	if group == "root" {
+		group = ""
+	}
+
+	switch {
+	case user != "" && group != "":
+		data += fmt.Sprintf("  owner %s %s:%s\n", config.Path, user, group)
+	case user != "":
+		data += fmt.Sprintf("  owner %s %s\n", config.Path, user)
+	case group != "":
+		data += fmt.Sprintf("  owner %s :%s\n", config.Path, group)
 	}
 
 	return data
