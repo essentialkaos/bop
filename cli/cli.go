@@ -39,7 +39,7 @@ import (
 // App info
 const (
 	APP  = "bop"
-	VER  = "1.3.4"
+	VER  = "1.4.0"
 	DESC = "Utility for generating formal bibop tests for RPM packages"
 )
 
