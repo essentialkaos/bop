@@ -143,7 +143,7 @@ func genServicesCheck(info *data.Info, services []string) string {
 
 // genSharedLibsCheck generates checks for shared libs
 func genSharedLibsCheck(info *data.Info) string {
-	if len(info.SharedLibs) == 0 && len(info.SharedLibLinks) == 0 {
+	if len(info.SharedLibs) == 0 && len(info.SharedLibFiles) == 0 && len(info.SharedLibLinks) == 0 {
 		return ""
 	}
 
@@ -151,6 +151,10 @@ func genSharedLibsCheck(info *data.Info) string {
 
 	for _, lib := range info.SharedLibs {
 		data += fmt.Sprintf("  lib-loaded %s\n", lib)
+	}
+
+	for _, file := range info.SharedLibFiles {
+		data += fmt.Sprintf("  lib-exist %s\n", file)
 	}
 
 	for _, link := range info.SharedLibLinks {
@@ -170,7 +174,7 @@ func genStaticLibsCheck(info *data.Info) string {
 
 	for _, lib := range info.StaticLibs {
 		data += fmt.Sprintf("  exist %s\n", lib.Path)
-		data += fmt.Sprintf("  mode %s %o\n\n", lib.Path, lib.Mode)
+		data += fmt.Sprintf("  mode %s %04o\n\n", lib.Path, lib.Mode)
 	}
 
 	return data
@@ -276,7 +280,7 @@ func genPythonWheelsCheck(info *data.Info) string {
 
 	for _, wheel := range info.PythonWheels {
 		data += fmt.Sprintf("  exist %s\n", wheel.Path)
-		data += fmt.Sprintf("  mode %s %o\n\n", wheel.Path, wheel.Mode)
+		data += fmt.Sprintf("  mode %s %04o\n\n", wheel.Path, wheel.Mode)
 	}
 
 	return data
@@ -284,7 +288,7 @@ func genPythonWheelsCheck(info *data.Info) string {
 
 // genBasicEnvCheck generates env checks for very simple package
 func genBasicEnvCheck(info *data.Info) string {
-	if len(info.Apps)+len(info.Completions)+len(info.Services)+len(info.Configs) == 0 {
+	if len(info.Apps)+len(info.Completions)+len(info.Services)+len(info.Configs)+len(info.Users)+len(info.Groups) == 0 {
 		return ""
 	}
 
@@ -319,10 +323,14 @@ func genBasicEnvCheck(info *data.Info) string {
 		data += "\n"
 	}
 
+	if len(info.Users) > 0 || len(info.Groups) > 0 {
+		data += genUsersAndGroupsChecks(info)
+	}
+
 	if len(info.Completions) > 0 {
 		for _, compl := range info.Completions {
 			data += fmt.Sprintf("  exist %s\n", compl)
-			data += fmt.Sprintf("  mode %s 644\n", compl)
+			data += fmt.Sprintf("  mode %s 0644\n", compl)
 		}
 
 		data += "\n"
@@ -407,11 +415,22 @@ func genServiceStopCheck(service string) string {
 
 // genUsersAndGroupsCheck generates checks for users and groups
 func genUsersAndGroupsCheck(info *data.Info) string {
+	data := genUsersAndGroupsChecks(info)
+
+	if data == "" {
+		return ""
+	}
+
+	return `command "-" "Check users and groups"` + "\n" + data
+}
+
+// genUsersAndGroupsChecks generates actions for checks for users and groups
+func genUsersAndGroupsChecks(info *data.Info) string {
 	if len(info.Users) == 0 && len(info.Groups) == 0 {
 		return ""
 	}
 
-	data := `command "-" "Check users and groups"` + "\n"
+	var data string
 
 	if len(info.Users) > 0 {
 		for _, user := range info.Users {
@@ -444,10 +463,10 @@ func genConfigCheck(config *rpm.Object) string {
 		data = fmt.Sprintf("  dir %s\n", config.Path)
 
 		if config.Mode != 0755 {
-			data += fmt.Sprintf("  mode %s %o\n", config.Path, config.Mode)
+			data += fmt.Sprintf("  mode %s %04o\n", config.Path, config.Mode)
 		}
 	} else if config.Mode != 0644 {
-		data += fmt.Sprintf("  mode %s %o\n", config.Path, config.Mode)
+		data += fmt.Sprintf("  mode %s %04o\n", config.Path, config.Mode)
 	}
 
 	user := config.User

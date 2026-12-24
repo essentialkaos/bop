@@ -141,6 +141,7 @@ func addPackageInfo(info *data.Info, pkg *rpm.Package) {
 	sort.Strings(info.Apps)
 	sort.Strings(info.PkgConfigs)
 	sort.Strings(info.SharedLibs)
+	sort.Strings(info.SharedLibFiles)
 	sort.Slice(info.SharedLibLinks, func(i, j int) bool {
 		return info.SharedLibLinks[i].Path < info.SharedLibLinks[j].Path
 	})
@@ -222,6 +223,7 @@ func addLibsInfo(info *data.Info, pkg *rpm.Package) {
 				}
 			} else {
 				info.SharedLibs = append(info.SharedLibs, formatLibName(obj.Path))
+				info.SharedLibFiles = append(info.SharedLibFiles, path.Base(obj.Path))
 			}
 		}
 

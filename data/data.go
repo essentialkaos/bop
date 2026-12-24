@@ -20,6 +20,7 @@ type Info struct {
 	Apps            []string
 	Configs         []*rpm.Object
 	SharedLibs      []string
+	SharedLibFiles  []string
 	SharedLibLinks  []*rpm.Object
 	StaticLibs      []*rpm.Object
 	Headers         []string
