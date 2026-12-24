@@ -25,7 +25,6 @@ func Generate(name string, services []string, info *data.Info) (string, string) 
 	data := genHeader(name, info)
 	data += genDependencies(info)
 	data += genOptions(info)
-	data += genVariables(info, services)
 	data += genEnvCheck(info)
 	data += genServicesCheck(info, services)
 	data += genSharedLibsCheck(info)
@@ -91,21 +90,6 @@ func genOptions(info *data.Info) string {
 	}
 
 	return data
-}
-
-// genVariables generates variables
-func genVariables(info *data.Info, services []string) string {
-	if len(services) == 0 && len(info.Services) != 0 {
-		return "var delay 3\n\n"
-	}
-
-	for _, service := range info.Services {
-		if slices.Contains(services, service) {
-			return "var delay 3\n\n"
-		}
-	}
-
-	return ""
 }
 
 // genEnvCheck generates environment checks
@@ -387,8 +371,7 @@ func genServicesPresenceCheck(info *data.Info) string {
 // genServiceStartCheck generates checks for service start
 func genServiceStartCheck(service string) string {
 	data := fmt.Sprintf("command \"systemctl start %s\" \"Start %s daemon\"\n", service, service)
-	data += "  wait {delay}\n"
-	data += fmt.Sprintf("  service-works %s\n", service)
+	data += fmt.Sprintf("  wait-service %s 15\n", service)
 
 	return data
 }
@@ -404,8 +387,7 @@ func genServiceStatusCheck(service string) string {
 // genServiceStopCheck generates checks for service stop
 func genServiceStopCheck(service string) string {
 	data := fmt.Sprintf("command \"systemctl stop %s\" \"Stop %s daemon\"\n", service, service)
-	data += "  wait {delay}\n"
-	data += fmt.Sprintf("  !service-works %s\n", service)
+	data += fmt.Sprintf("  !wait-service %s 15\n", service)
 
 	return data
 }
@@ -513,18 +495,10 @@ func getPythonModuleFilePath(path string) string {
 		path = strings.ReplaceAll(path, pathDir, "{PYTHON2_SITELIB}")
 	case strings.HasPrefix(pathDir, "/usr/lib64/python2"):
 		path = strings.ReplaceAll(path, pathDir, "{PYTHON2_SITEARCH}")
-	case strings.HasPrefix(pathDir, "/usr/local/lib/python2"):
-		path = strings.ReplaceAll(path, pathDir, "{PYTHON2_SITELIB_LOCAL}")
-	case strings.HasPrefix(pathDir, "/usr/local/lib64/python2"):
-		path = strings.ReplaceAll(path, pathDir, "{PYTHON2_SITEARCH_LOCAL}")
 	case strings.HasPrefix(pathDir, "/usr/lib/python3"):
 		path = strings.ReplaceAll(path, pathDir, "{PYTHON3_SITELIB}")
 	case strings.HasPrefix(pathDir, "/usr/lib64/python3"):
 		path = strings.ReplaceAll(path, pathDir, "{PYTHON3_SITEARCH}")
-	case strings.HasPrefix(pathDir, "/usr/local/lib/python3"):
-		path = strings.ReplaceAll(path, pathDir, "{PYTHON3_SITELIB_LOCAL}")
-	case strings.HasPrefix(pathDir, "/usr/local/lib64/python3"):
-		path = strings.ReplaceAll(path, pathDir, "{PYTHON3_SITEARCH_LOCAL}")
 	}
 
 	return path
